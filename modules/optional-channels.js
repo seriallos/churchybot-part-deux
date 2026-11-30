@@ -1,8 +1,6 @@
-import fs from 'fs';
-
 import _ from 'lodash';
 import { Events } from 'discord.js';
-import { dataFile } from '../util.js';
+import { dataFile, loadJson, saveJson } from '../util.js';
 
 const OPTIONAL_CATEGORY = 'Optional Channels';
 
@@ -10,19 +8,11 @@ const ROLE_CHANNEL = 'channel-setup';
 
 const DB_FILE = dataFile('optchan.json');
 
-const load = async () => {
-  try {
-    const contents = await fs.promises.readFile(DB_FILE);
-    return JSON.parse(contents);
-  } catch (error) {
-    console.error('Unable to load optchan DB:', error.message);
-  }
-};
+const load = () => loadJson(DB_FILE, {});
 
 const save = async (db) => {
   try {
-    const data = JSON.stringify(db, null, 2);
-    await fs.promises.writeFile(DB_FILE, data);
+    await saveJson(DB_FILE, db, { pretty: true });
   } catch (error) {
     console.error('Unable to save optchan DB:', error.message);
   }
@@ -32,12 +22,7 @@ const log = (...msg) => console.log('optchan:', ...msg);
 
 export default async client => {
   log('Loading optchan databse');
-  let dbData = {};
-  try {
-    dbData = await load() || {};
-  } catch (error) {
-    console.error('Unable to load optchan database');
-  }
+  const dbData = await load() || {};
 
   const getRoleName = channel => `c:${channel.name}`;
 
@@ -126,7 +111,7 @@ export default async client => {
   client.on('channelUpdate', (oldChannel, newChannel) => {
     // only ensure if the channel has moved parents
     // blindly ensuring on channelUpdate results in infinite recursion
-    if (oldChannel.parentID !== newChannel.parentID) {
+    if (oldChannel.parentId !== newChannel.parentId) {
       log(`"${newChannel.name}" has moved parents, running ensureChannel`);
       ensureChannel(newChannel)}
     }
@@ -170,7 +155,8 @@ export default async client => {
       const roleName = getRoleName(channel);
       const role = guild.roles.cache.find(r => r.name === roleName);
       log(`Adding ${roleName} to ${user.username}...`);
-      const member = await guild.members.cache.get(user.id);
+      // fetch rather than read the cache: members are only cached as they are seen
+      const member = await guild.members.fetch(user.id);
       await member.roles.add(role);
       log(`Added ${roleName} to ${user.username}`);
     }
@@ -183,7 +169,7 @@ export default async client => {
       const roleName = getRoleName(channel);
       const role = guild.roles.cache.find(r => r.name === roleName);
       log(`Removing ${roleName} from ${user.username}...`);
-      const member = await guild.members.cache.get(user.id);
+      const member = await guild.members.fetch(user.id);
       await member.roles.remove(role);
       log(`Removed ${roleName} from ${user.username}`);
     }

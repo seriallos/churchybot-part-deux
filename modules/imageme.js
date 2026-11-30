@@ -68,40 +68,42 @@ const replyWithImage = async (responder, { text, num = 1, animate = false, spoil
       sentMessage = await fn({ embeds: [ embed ] });
     }
 
-    if (responder.fetchReply) {
-      // if this was an interaction, we need to look up the actual message object
-      sentMessage = await responder.fetchReply();
-    }
-
     if (canCollapse) {
       lastChannelImageMessage[channelName] = sentMessage;
     }
   }
 };
 
+// Moves the channel's most recent image to the collapse channel. Returns { ok, text } describing the outcome;
+// the caller is responsible for replying.
 const collapse = async (responder) => {
   const channelName = _.toLower(responder.channel?.name);
   const lastMessage = lastChannelImageMessage[channelName];
   if (channelName === COLLAPSE_SHIFT_CHANNEL) {
-    responder.reply('Cannot collapse in this channel');
-  } else if (lastMessage) {
-    console.log(`imageme: ${channelName}: Collapsed last image`);
-    lastChannelImageMessage[channelName] = null;
-    await collapseChannel.send(`Image collapsed from ${channelName}:`);
-    const collapseText = `Collapsed and moved to #${COLLAPSE_SHIFT_CHANNEL}`;
-    if (lastMessage.content) {
-      await collapseChannel.send(lastMessage.content);
-      lastMessage.edit(collapseText);
-    } else if (lastMessage.embeds.length > 0) {
-      const prevEmbed = lastMessage.embeds[0];
-      await collapseChannel.send({ embeds: [prevEmbed] });
-      const collapsedEmbed = new Discord.EmbedBuilder().setTitle(collapseText);
-      lastMessage.edit({ embeds: [collapsedEmbed] });
-    }
-  } else {
-    console.log(`imageme: ${channelName}: Nothing in MRU image channel history`);
-    responder.reply('Nothing to collapse (most recent already collapsed or nothing in memory)');
+    return { ok: false, text: 'Cannot collapse in this channel' };
   }
+  if (!collapseChannel) {
+    return { ok: false, text: `Cannot collapse: there is no #${COLLAPSE_SHIFT_CHANNEL} channel` };
+  }
+  if (!lastMessage) {
+    console.log(`imageme: ${channelName}: Nothing in MRU image channel history`);
+    return { ok: false, text: 'Nothing to collapse (most recent already collapsed or nothing in memory)' };
+  }
+
+  console.log(`imageme: ${channelName}: Collapsed last image`);
+  lastChannelImageMessage[channelName] = null;
+  await collapseChannel.send(`Image collapsed from ${channelName}:`);
+  const collapseText = `Collapsed and moved to #${COLLAPSE_SHIFT_CHANNEL}`;
+  if (lastMessage.content) {
+    await collapseChannel.send(lastMessage.content);
+    await lastMessage.edit(collapseText);
+  } else if (lastMessage.embeds.length > 0) {
+    const prevEmbed = lastMessage.embeds[0];
+    await collapseChannel.send({ embeds: [prevEmbed] });
+    const collapsedEmbed = new Discord.EmbedBuilder().setTitle(collapseText);
+    await lastMessage.edit({ embeds: [collapsedEmbed] });
+  }
+  return { ok: true, text: 'Image collapsed' };
 };
 
 export const commands = [{
@@ -190,8 +192,8 @@ export const commands = [{
     .setDescription('Collapse the last image/animate result'),
   execute: async (interaction) => {
     console.log('Received collapse interaction');
-    await collapse(interaction);
-    await interaction.reply({ content: 'Image collapsed',  flags: MessageFlags.Ephemeral });
+    const { text } = await collapse(interaction);
+    await interaction.reply({ content: text, flags: MessageFlags.Ephemeral });
   },
 }];
 
@@ -199,7 +201,7 @@ export const commands = [{
 export default (client) => {
   client.on(Events.ClientReady, () => {
     const guild = client.guilds.cache.first();
-    collapseChannel = guild.channels.cache.find(c => c.name === COLLAPSE_SHIFT_CHANNEL);
+    collapseChannel = guild?.channels.cache.find(c => c.name === COLLAPSE_SHIFT_CHANNEL);
   });
 
   if (!IMAGE_SEARCH_ENABLED) {
@@ -235,7 +237,10 @@ export default (client) => {
           searchText = searchMap[matches[1]] || matches[1];
           numImages = 5;
         } else if (getChurchybotCommand(message) === 'collapse') {
-          await collapse(message);
+          const { ok, text } = await collapse(message);
+          if (!ok) {
+            await message.reply(text);
+          }
         }
 
         if (searchText) {

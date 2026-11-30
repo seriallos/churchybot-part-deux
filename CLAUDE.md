@@ -25,7 +25,7 @@ No test framework or linter is configured.
 
 **Utilities:** `util.js` exports `getChurchybotCommand(message)` for parsing prefix-based commands (`churchybot <cmd>` or `@mention <cmd>`) and `DEVMODE` flag (`NODE_ENV === 'development'`).
 
-**Data persistence:** JSON files stored in the data directory (`DATA_DIR` from `util.js`, defaults to `data/`, git-ignored; override with `CHURCHYBOT_DATA_DIR`). Modules get file paths via `dataFile('plusplus.json')` etc. In Railway this is a volume mounted at `/data`.
+**Data persistence:** JSON files stored in the data directory (`DATA_DIR` from `util.js`, defaults to `data/`, git-ignored; override with `CHURCHYBOT_DATA_DIR`). Modules get file paths via `dataFile('plusplus.json')` etc. In Railway this is a volume mounted at `/data`. Always read and write these files with `loadJson(file, fallback)` and `saveJson(file, data)` from `util.js`: saves are atomic (temp file + rename), a corrupt file is restored from the newest good backup (or stops the bot rather than being overwritten), and `backupData()` keeps 14 daily copies under `backups/` in the data directory.
 
 **External services:**
 - OpenAI SDK (`openai`) for `/dalle` (Images API) and `/chatgpt` (Responses API, also available as `/slop`, with a `generate_image` function tool so the model can answer with an image); generated images are uploaded to Discord as message attachments
@@ -44,4 +44,6 @@ No test framework or linter is configured.
 - All modules use ES module syntax (`import`/`export`)
 - Long-running slash command handlers call `responder.deferReply()` before async work, then `responder.editReply()` with results
 - Bot logs to a Discord channel named "developers-developers"
+- Errors thrown by a slash command's `execute` are caught in `index.js` and reported to the user; other unhandled rejections are logged instead of crashing the bot
+- The client restricts `allowedMentions` to user mentions, so echoed user text cannot ping `@everyone` or roles; a message that must do so has to pass its own `allowedMentions`
 - Slash commands are registered to both a test guild (immediate updates) and globally (production)

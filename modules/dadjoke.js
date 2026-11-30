@@ -9,13 +9,15 @@ const url = 'https://icanhazdadjoke.com/';
 
 export const execute = async responder => {
   console.log('dadjoke requested');
-  const response = await got(url, { headers: { Accept: 'application/json' } });
+  let joke;
+  try {
+    const results = await got(url, { headers: { Accept: 'application/json' }, timeout: { request: 10000 } }).json();
+    joke = results.joke;
+  } catch (error) {
+    console.error('dadjoke: unable to fetch a joke:', error.message);
+  }
 
-  const results = JSON.parse(response.body);
-
-  const joke = results.joke;
-
-  responder.reply(joke);
+  await responder.reply(joke || 'The dad joke service is not responding. That is the joke.');
 };
 
 export default (client) => {
@@ -25,7 +27,7 @@ export default (client) => {
       return;
     }
     if (message.content.match(/^dad ?joke$/)) {
-      execute(message);
+      await execute(message);
     }
   });
 }

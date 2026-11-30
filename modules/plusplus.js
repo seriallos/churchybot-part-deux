@@ -1,9 +1,7 @@
-import fs from 'fs';
-
 import _ from 'lodash';
 import Discord, { SlashCommandBuilder } from 'discord.js';
 
-import { getChurchybotCommand, dataFile } from '../util.js';
+import { getChurchybotCommand, dataFile, loadJson, saveJson } from '../util.js';
 
 const REPEAT_THRESHOLD = 60 * 1000;
 
@@ -15,15 +13,12 @@ let plusplus = {
 }
 let recentChanges = [];
 
-const load = async () => {
-  const contents = await fs.promises.readFile(DB_FILE);
-  return JSON.parse(contents);
-};
+const load = () => loadJson(DB_FILE, plusplus);
 
-const save = async (db) => {
-  const data = JSON.stringify(db);
-  await fs.promises.writeFile(DB_FILE, data);
-}
+const save = db => saveJson(DB_FILE, db);
+
+// Discord embed field values must be 1-1024 characters
+const fieldValue = lines => _.truncate(lines.join('\n'), { length: 1024 }) || 'None';
 
 const scoresSummary = async (responder) => {
   console.log('plusplus: scores requested');
@@ -33,11 +28,11 @@ const scoresSummary = async (responder) => {
   const embed = new Discord.EmbedBuilder();
   embed.setTitle('Scores');
   embed.addFields([
-    { name: 'Top Scores', value: _.map(topScores, s => `${s.subject}: ${s.score}`).join('\n'), inline: true },
+    { name: 'Top Scores', value: fieldValue(_.map(topScores, s => `${s.subject}: ${s.score}`)), inline: true },
     { name: '\u200b', value: '\u200b', inline: true },
-    { name: 'Bottom Scores', value: _.map(bottomScores, s => `${s.subject}: ${s.score}`).join('\n'), inline: true },
+    { name: 'Bottom Scores', value: fieldValue(_.map(bottomScores, s => `${s.subject}: ${s.score}`)), inline: true },
   ]);
-  responder.reply({ embeds: [ embed ]});
+  await responder.reply({ embeds: [ embed ]});
 };
 
 const subjectScore = async (responder, rawSubject) => {
@@ -59,17 +54,17 @@ const subjectScore = async (responder, rawSubject) => {
     );
 
     const embed = new Discord.EmbedBuilder();
-    embed.setTitle(`${subject}`);
+    embed.setTitle(_.truncate(subject, { length: 256 }));
     embed.setDescription(`**${result.score}** points`);
     embed.addFields([
-      { name: 'Positive Raisins', value: plusReasons.join('\n') || 'None', inline: true },
+      { name: 'Positive Raisins', value: fieldValue(plusReasons), inline: true },
       { name: '\u200b', value: '\u200b', inline: true },
-      { name: 'Negative Raisins', value: negReasons.join('\n') || 'None', inline: true },
+      { name: 'Negative Raisins', value: fieldValue(negReasons), inline: true },
     ]);
-    responder.reply({ embeds: [ embed ]});
+    await responder.reply({ embeds: [ embed ]});
     console.log(`plusplus: score for ${subject} sent`);
   } else {
-    responder.reply(`"${subject}" is not in the database`);
+    await responder.reply(_.truncate(`"${subject}" is not in the database`, { length: 2000 }));
     console.log(`plusplus: score for ${subject} not found`);
   }
 };
@@ -142,7 +137,7 @@ const updateScore = async (responder, rawSubject, amount, rawReason) => {
     response += `, ${reasonItem.score} of which is for "${reason}"`;
   }
   await save(plusplus);
-  responder.reply(response);
+  await responder.reply(_.truncate(response, { length: 2000 }));
   console.log(`plusplus: score updated for ${subject} by ${author}`);
 };
 
@@ -205,11 +200,7 @@ export const commands = [{
 }];
 
 export default async (client) => {
-  try {
-    plusplus = await load();
-  } catch (error) {
-    console.error('Unable to load plusplus DB, starting with empty data');
-  }
+  plusplus = await load();
 
   console.log(`Loaded ${plusplus.scores.length} subjects`);
 

@@ -5,12 +5,10 @@ Swear Jar
 Listens for "bad words" and keeps tally of who uses them
 
 */
-import fs from 'fs';
-
 import _ from 'lodash';
 import Discord, { SlashCommandBuilder } from 'discord.js';
 
-import { getChurchybotCommand, dataFile } from '../util.js';
+import { dataFile, loadJson, saveJson } from '../util.js';
 
 const BAD_WORDS = [
   'elon',
@@ -29,21 +27,11 @@ const BAD_WORDS_REGEX = new RegExp(
 
 const DB_FILE = dataFile('swear-jar.json');
 
-const DEFAULT_DATA = {
-  entries: [],
-};
-
 let swearJar;
 
-const load = async () => {
-  const contents = await fs.promises.readFile(DB_FILE);
-  return JSON.parse(contents);
-};
+const load = () => loadJson(DB_FILE, { entries: [] });
 
-const save = async (db) => {
-  const data = JSON.stringify(db);
-  await fs.promises.writeFile(DB_FILE, data);
-}
+const save = db => saveJson(DB_FILE, db);
 
 const log = (...args) => console.log('swear-jar:', ...args);
 
@@ -79,7 +67,8 @@ const summary = async (responder) => {
   embed.addFields([
     {
       name: 'Offenders',
-      value: _.map(speakers, s => `${s[0].who}: $${s.length}`).join('\n'),
+      // field values must be 1-1024 characters
+      value: _.truncate(_.map(speakers, s => `${s[0].who}: $${s.length}`).join('\n'), { length: 1024 }) || 'Nobody yet',
       inline: true,
     },
   ]);
@@ -100,22 +89,12 @@ export const commands = [{
     */
   execute: async (interaction) => {
     log('Received swearJar interaction');
-    const subject = interaction.options.getString('what');
-    if (subject) {
-      await subjectSummary(interaction, subject);
-    } else {
-      await summary(interaction);
-    }
+    await summary(interaction);
   },
 }];
 
 export default async (client) => {
-  try {
-    swearJar = await load();
-  } catch (error) {
-    log('Unable to load swear-jar DB, starting with empty data');
-    swearJar = DEFAULT_DATA;
-  }
+  swearJar = await load();
 
   log(`Loaded ${swearJar.entries.length} entries`);
 

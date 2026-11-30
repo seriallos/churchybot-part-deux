@@ -3,9 +3,11 @@ import path from 'path';
 
 import _ from 'lodash';
 
-import Discord, { ChannelType, Events, GatewayIntentBits, REST, Routes } from 'discord.js';
+import Discord, { ChannelType, Events, GatewayIntentBits, MessageFlags, REST, RESTEvents, Routes } from 'discord.js';
 
 import {fileURLToPath} from 'node:url';
+
+import { backupData, flushSaves } from './util.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,24 +30,47 @@ async function main() {
   let devChannel;
   const devLog = msg => {
     if (devChannel) {
-      devChannel.send({ content: msg });
+      // logging must never be the cause of another error
+      devChannel.send({ content: msg }).catch(error => console.error('Unable to log to Discord', error.message));
     }
   };
 
   const client = new Discord.Client({
+    // only the events the modules actually use
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMembers,
-      GatewayIntentBits.GuildEmojisAndStickers,
-      GatewayIntentBits.GuildIntegrations,
-      GatewayIntentBits.GuildWebhooks,
-      GatewayIntentBits.GuildInvites,
-      GatewayIntentBits.GuildPresences,
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.GuildMessageReactions,
       GatewayIntentBits.MessageContent,
     ],
+    // The bot echoes user-supplied text (scores, quotes, reminders), so never let that text ping @everyone,
+    // @here or a role. User mentions and reply pings still work.
+    allowedMentions: { parse: ['users'], repliedUser: true },
   });
+
+  // A rejected promise that nothing handles would otherwise kill the process
+  process.on('unhandledRejection', error => {
+    console.error('Unhandled promise rejection', error);
+    devLog(`Unhandled error: ${_.truncate(error?.message || String(error), { length: 1500 })}`);
+  });
+
+  // Railway sends SIGTERM on every deploy: finish pending saves and disconnect cleanly
+  let shuttingDown = false;
+  const shutdown = async signal => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    console.log(`Received ${signal}, shutting down`);
+    // never hang on shutdown
+    setTimeout(() => process.exit(0), 5000).unref();
+    await flushSaves();
+    await client.destroy();
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 
   // every module attaches its own listeners, which exceeds the default limit of 10
   client.setMaxListeners(50);
@@ -146,7 +171,24 @@ async function main() {
     const execute = interactions[interaction.commandName];
 
     if (execute) {
-      await execute(interaction);
+      try {
+        await execute(interaction);
+      } catch (error) {
+        console.error(`Error while running /${interaction.commandName}`, error);
+        // tell the user, using whichever kind of response is still possible
+        const content = `**Error:** ${_.truncate(error.message || 'unknown', { length: 1500 })}`;
+        try {
+          if (interaction.deferred) {
+            await interaction.editReply({ content });
+          } else if (interaction.replied) {
+            await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
+          } else {
+            await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+          }
+        } catch (replyError) {
+          console.error('Unable to report the error to the user', replyError.message);
+        }
+      }
     } else {
       await interaction.reply('Unknown interaction received. Might be a slash command in testing, might be a crazy error');
     }
@@ -189,17 +231,26 @@ async function main() {
     console.error('Discord client warning', warning);
     devLog(`Client warning: ${warning.message}`);
   });
-  client.on('reconnecting', () => console.log('Discord client reconnecting'));
-  client.on('resume', () => console.log('Discord client resume'));
-  client.on('rateLimit', rateLimitInfo => {
+  client.on(Events.ShardReconnecting, () => console.log('Discord client reconnecting'));
+  client.on(Events.ShardResume, () => console.log('Discord client resume'));
+  client.rest.on(RESTEvents.RateLimited, rateLimitInfo => {
     console.log('Discord client encountered a rate limit');
     console.log(rateLimitInfo);
   });
 
   // actually log the bot in
 
+  // daily copy of the data files (also runs at startup if today's copy is missing)
+  const runBackup = () => backupData().catch(error => console.error('data: backup failed', error));
+  await runBackup();
+  setInterval(runBackup, 60 * 60 * 1000).unref();
+
   console.log('Discord client login');
-  client.login(TOKEN);
+  await client.login(TOKEN);
 }
 
-main();
+// a startup failure (bad module, unreadable data file) must stop the process rather than leave it half-running
+main().catch(error => {
+  console.error('ChurchyBot failed to start', error);
+  process.exit(1);
+});

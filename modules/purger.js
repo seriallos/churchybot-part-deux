@@ -45,7 +45,16 @@ const purge = async (client, channelName, ttl, topic) => {
       return;
     }
 
-    channel.setTopic(topic || `This channel automatically deletes messages after ${niceTime(ttl)}`);
+    // only touch the topic when it needs changing: channel edits are heavily rate limited
+    const wantedTopic = topic || `This channel automatically deletes messages after ${niceTime(ttl)}`;
+    if (channel.topic !== wantedTopic) {
+      try {
+        await channel.setTopic(wantedTopic);
+      } catch (error) {
+        // not worth skipping the purge over
+        console.error(`purger: unable to set topic for ${channelName}: ${error.message}`);
+      }
+    }
 
     const options = {
       limit: 50,

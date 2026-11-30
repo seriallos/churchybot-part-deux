@@ -1,22 +1,14 @@
-import fs from 'fs';
-
 import _ from 'lodash';
 import { SlashCommandBuilder } from 'discord.js';
-import { dataFile } from '../util.js';
+import { dataFile, loadJson, saveJson } from '../util.js';
 
 let quotes = [];
 
 const QUOTES_DB = dataFile('quotes.json');
 
-const load = async () => {
-  const contents = await fs.promises.readFile(QUOTES_DB);
-  return JSON.parse(contents);
-};
+const load = () => loadJson(QUOTES_DB, []);
 
-const save = async (quotes) => {
-  const data = JSON.stringify(quotes);
-  await fs.promises.writeFile(QUOTES_DB, data);
-}
+const save = quotes => saveJson(QUOTES_DB, quotes);
 
 const OOC_CHANCE_PCT = 1;
 
@@ -47,16 +39,12 @@ export const commands = [{
     const speaker = interaction.options.getString('who');
     const quote = interaction.options.getString('what');
     await saveOoc(speaker, quote);
-    await interaction.reply(`Quote saved! ${speaker} said "${quote}"`);
+    await interaction.reply(_.truncate(`Quote saved! ${speaker} said "${quote}"`, { length: 2000 }));
   },
 }];
 
 export default async (client) => {
-  try {
-    quotes = await load();
-  } catch (error) {
-    console.error('Unable to load quote DB, starting with empty quotes');
-  }
+  quotes = await load();
 
   console.log(`Loaded ${quotes.length} quotes`);
 

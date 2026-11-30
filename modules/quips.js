@@ -12,21 +12,21 @@ const triggers = [{
   image: 'https://media.giphy.com/media/AaQYP9zh24UFi/giphy.gif',
 }, {
   listen: /(fry not sure|^not sure if)/i,
-  image: 'http://giphygifs.s3.amazonaws.com/media/ANbD1CCdA3iI8/giphy.gif',
+  image: 'https://media.giphy.com/media/ANbD1CCdA3iI8/giphy.gif',
 }, {
   listen: /tapping/,
   image: 'https://media.giphy.com/media/d3mlE7uhX8KFgEmY/giphy.gif',
 }, {
   listen: /(money crying|wiping tears)/i,
-  image: 'http://giphygifs.s3.amazonaws.com/media/94EQmVHkveNck/giphy.gif',
+  image: 'https://media.giphy.com/media/94EQmVHkveNck/giphy.gif',
 }, {
   listen: /my fetish/i,
   image: [
-    'http://giphygifs.s3.amazonaws.com/media/JxFLe8raHIYhy/giphy.gif',
-    'http://giphygifs.s3.amazonaws.com/media/41io4H3B7wSti/giphy.gif',
-    'http://giphygifs.s3.amazonaws.com/media/2sWVvF0wMkIyQ/giphy.gif',
+    'https://media.giphy.com/media/JxFLe8raHIYhy/giphy.gif',
+    'https://media.giphy.com/media/41io4H3B7wSti/giphy.gif',
+    'https://media.giphy.com/media/2sWVvF0wMkIyQ/giphy.gif',
     'https://media.giphy.com/media/u6MSNuAAIMaWc/giphy.gif',
-    'http://giphygifs.s3.amazonaws.com/media/IPgIu0v6z77c4/giphy.gif'
+    'https://media.giphy.com/media/IPgIu0v6z77c4/giphy.gif'
   ],
 }, {
   listen: /(fillion|mal) (facepalm|confused|speechless)/i,
@@ -43,17 +43,17 @@ const triggers = [{
 }, {
   listen: /rimshot/,
   image: [
-    'http://giphygifs.s3.amazonaws.com/media/SUeUCn53naadO/giphy.gif',
-    'http://giphygifs.s3.amazonaws.com/media/1gArwncRlXac8GIhNy8/giphy.gif',
+    'https://media.giphy.com/media/SUeUCn53naadO/giphy.gif',
+    'https://media.giphy.com/media/1gArwncRlXac8GIhNy8/giphy.gif',
     'https://media.giphy.com/media/AR0MThYLSnmGQ/giphy.gif',
-    'http://giphygifs.s3.amazonaws.com/media/ItAmGFb0uiZz2/giphy.gif',
+    'https://media.giphy.com/media/ItAmGFb0uiZz2/giphy.gif',
     'https://media.giphy.com/media/fWgPzLGeI4okiaG8QT/giphy.gif',
     'https://media.giphy.com/media/3oFzmhMIcKK846ku5i/giphy.gif',
-    'http://giphygifs.s3.amazonaws.com/media/gKYpJXuvVeryo/giphy.gif'
+    'https://media.giphy.com/media/gKYpJXuvVeryo/giphy.gif'
   ],
 }, {
   listen: /ChurchyBot are you alive/i,
-  image: 'https://giphy.com/gifs/game-of-thrones-got-arya-stark-9RKLlD2oz5c7m',
+  image: 'https://media.giphy.com/media/9RKLlD2oz5c7m/giphy.gif',
 }, {
   listen: /turbine/i,
   text: 'POWERED BY OUR FANS',

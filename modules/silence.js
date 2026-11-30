@@ -2,9 +2,7 @@ import _ from 'lodash';
 
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, SlashCommandBuilder } from 'discord.js';
 
-import { getChurchybotCommand } from '../util.js';
-
-const DEVMODE = process.env.NODE_ENV === 'development';
+import { DEVMODE } from '../util.js';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -33,7 +31,7 @@ export const commands = [{
 
     // Only allow a single silence to be active
     if (silenceActive) {
-      interaction.reply({
+      await interaction.reply({
         content: 'A silence is already active, no more can be issued until the current one is resolved',
         flags: MessageFlags.Ephemeral,
       });
@@ -50,7 +48,7 @@ export const commands = [{
 
     // cannot silence yourself
     if (target.id === interaction.user.id) {
-      interaction.reply({
+      await interaction.reply({
         content: 'You cannot silence yourself',
         flags: MessageFlags.Ephemeral,
       });
@@ -59,8 +57,18 @@ export const commands = [{
 
     // cannot silence a bot
     if (target.user.bot || target.user.system) {
-      interaction.reply({
+      await interaction.reply({
         content: 'You cannot silence a bot',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    // the bot can only time out members below its own role who are not administrators
+    if (!target.moderatable || !initiator.moderatable) {
+      const who = !target.moderatable ? targetName : 'you';
+      await interaction.reply({
+        content: `Silence is not possible: the bot does not have permission to time out ${who}`,
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -82,7 +90,7 @@ export const commands = [{
         `Both you and ${targetName} will be silenced. This is a tool of last resort. Misuse will not be tolerated.`);
 
     // show the warning and confirmation button
-    interaction.reply({
+    await interaction.reply({
       embeds: [embed],
       components: [row],
       flags: MessageFlags.Ephemeral,
@@ -91,46 +99,67 @@ export const commands = [{
     // set up the collector that will act if the user confirms
     let confirmed = false;
     const filter = i => i.customId === 'silence-confirm' && i.user.id === interaction.user.id;
-    const collector = interaction.channel.createMessageComponentCollector({ filter, time: BUTTON_TIMEOUT });
+    const collector = interaction.channel.createMessageComponentCollector({ filter, time: BUTTON_TIMEOUT, max: 1 });
 
     collector.on('collect', async i => {
-      console.log(`silence: ${initiatorName} has confirmed silence for ${targetName}`);
+      try {
+        console.log(`silence: ${initiatorName} has confirmed silence for ${targetName}`);
 
-      confirmed = true;
-      silenceActive = true;
+        confirmed = true;
 
-      // remove the button
-      await i.update({ content: 'Silence has been confirmed.', components: [], embeds: [] });
+        if (silenceActive) {
+          await i.update({ content: 'A silence is already active.', components: [], embeds: [] });
+          return;
+        }
+        silenceActive = true;
 
-      // silence initiator
-      await i.member.timeout(SILENCE_TIMEOUT, 'Used /silence');
+        // remove the button
+        await i.update({ content: 'Silence has been confirmed.', components: [], embeds: [] });
 
-      // silence target
-      await target.timeout(SILENCE_TIMEOUT, `${i.member.user.username} used /silence on you`);
+        // silence the target first: if that fails nobody is left silenced on their own
+        try {
+          await target.timeout(SILENCE_TIMEOUT, `${i.member.user.username} used /silence on you`);
+          await i.member.timeout(SILENCE_TIMEOUT, 'Used /silence');
+        } catch (error) {
+          console.error('silence: unable to apply timeouts:', error.message);
+          silenceActive = false;
+          // do not leave the target silenced on their own with no announcement
+          await target.timeout(null, 'Silence could not be completed').catch(
+            undoError => console.error('silence: unable to undo the target timeout:', undoError.message),
+          );
+          await i.followUp({
+            content: `Silence failed, the bot could not apply the timeouts: ${error.message}`,
+            flags: MessageFlags.Ephemeral,
+          });
+          return;
+        }
 
-      // notify the current channel
-      const message = `
+        // notify the current channel
+        const message = `
 @everyone ${initiatorName} has silenced ${targetName} in <#${i.channel.id}>.
 
 They are both timed out for ${_.round(SILENCE_TIMEOUT / HOUR)} hours and cannot interact on the server.
 
 Using silence indicates something serious has gone down and we should meet up when possible to talk.
 `;
-      i.channel.send({
-        content: message,
-      });
+        // release the active silence lock after SILENCE_TIMEOUT
+        setTimeout(() => {
+          silenceActive = false;
+          console.log('The active silence has expired');
+        }, SILENCE_TIMEOUT);
 
-      // notify the general/announcements/moderation channel
-      const generalChannel = i.guild.channels.cache.find(c => c.name === GENERAL_CHANNEL);
-      if (i.channel.id !== generalChannel.id) {
-        await generalChannel.send({ content: message });
+        // mentions are restricted bot-wide, this announcement is the one place @everyone is intended
+        const announcement = { content: message, allowedMentions: { parse: ['everyone'] } };
+        await i.channel.send(announcement);
+
+        // notify the general/announcements/moderation channel
+        const generalChannel = i.guild.channels.cache.find(c => c.name === GENERAL_CHANNEL);
+        if (generalChannel && i.channel.id !== generalChannel.id) {
+          await generalChannel.send(announcement);
+        }
+      } catch (error) {
+        console.error('silence: error while confirming silence:', error);
       }
-
-      // release the active silence lock after SILENCE_TIMEOUT
-      setTimeout(() => {
-        silenceActive = false;
-        console.log('The active silence has expired');
-      }, SILENCE_TIMEOUT);
     });
 
     // Finally, if the user has not clicked in BUTTON_TIMEOUT, remove the button to prevent accidental clicks
@@ -143,7 +172,7 @@ Using silence indicates something serious has gone down and we should meet up wh
           content: 'Silence confirmation has expired.',
           components: [],
           embeds: [],
-        });
+        }).catch(error => console.error('silence: unable to expire the confirmation:', error.message));
       }
     }, BUTTON_TIMEOUT);
   },
