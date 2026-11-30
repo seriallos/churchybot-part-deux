@@ -1,17 +1,13 @@
 import fs from 'fs';
-import path from 'path';
-import {fileURLToPath} from 'node:url';
 
 import _ from 'lodash';
 import Discord, { SlashCommandBuilder } from 'discord.js';
 
-import { getChurchybotCommand } from '../util.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { getChurchybotCommand, dataFile } from '../util.js';
 
 const REPEAT_THRESHOLD = 60 * 1000;
 
-const DB_FILE = path.join(__dirname, '..', 'data', 'plusplus.json');
+const DB_FILE = dataFile('plusplus.json');
 
 let plusplus = {
   scores: [],
@@ -149,7 +145,6 @@ const updateScore = async (responder, rawSubject, amount, rawReason) => {
   responder.reply(response);
   console.log(`plusplus: score updated for ${subject} by ${author}`);
 };
-
 
 export const commands = [{
   command: new SlashCommandBuilder()

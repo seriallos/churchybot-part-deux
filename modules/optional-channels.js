@@ -1,17 +1,13 @@
 import fs from 'fs';
-import path from 'path';
 
 import _ from 'lodash';
-
-import {fileURLToPath} from 'node:url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { dataFile } from '../util.js';
 
 const OPTIONAL_CATEGORY = 'Optional Channels';
 
 const ROLE_CHANNEL = 'channel-setup';
 
-const DB_FILE = path.join(__dirname, '..', 'data', 'optchan.json');
+const DB_FILE = dataFile('optchan.json');
 
 const load = async () => {
   try {

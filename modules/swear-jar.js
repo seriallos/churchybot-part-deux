@@ -6,13 +6,11 @@ Listens for "bad words" and keeps tally of who uses them
 
 */
 import fs from 'fs';
-import path from 'path';
-import {fileURLToPath} from 'node:url';
 
 import _ from 'lodash';
 import Discord, { SlashCommandBuilder } from 'discord.js';
 
-import { getChurchybotCommand } from '../util.js';
+import { getChurchybotCommand, dataFile } from '../util.js';
 
 const BAD_WORDS = [
   'elon',
@@ -29,9 +27,7 @@ const BAD_WORDS_REGEX = new RegExp(
   'i',
 );
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-const DB_FILE = path.join(__dirname, '..', 'data', 'swear-jar.json');
+const DB_FILE = dataFile('swear-jar.json');
 
 const DEFAULT_DATA = {
   entries: [],

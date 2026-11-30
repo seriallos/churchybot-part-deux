@@ -1,6 +1,4 @@
 import fs from 'fs';
-import path from 'path';
-import {fileURLToPath} from 'node:url';
 
 import { SlashCommandBuilder } from 'discord.js';
 import Promise from 'bluebird';
@@ -9,14 +7,12 @@ import _ from 'lodash';
 import { add, formatRelative } from 'date-fns';
 import * as chrono from 'chrono-node';
 
-import { getChurchybotCommand } from '../util.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { getChurchybotCommand, dataFile } from '../util.js';
 
 // how often to check to see if a reminder should be announced
 const CHECK_INTERVAL = 5 * 1000;
 
-const REMINDER_DB = path.join(__dirname, '..', 'data', 'remind.json');
+const REMINDER_DB = dataFile('remind.json');
 
 let nextId = 1;
 let reminders = [];

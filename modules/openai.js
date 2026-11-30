@@ -14,7 +14,11 @@ const openai = new OpenAI({
   apiKey: OPENAI_API_KEY,
 });
 
-const storage = new Storage();
+// On Google Cloud the client picks up default credentials. Elsewhere (e.g. Railway),
+// set CHURCHYBOT_GCS_CREDENTIALS to the service account key JSON.
+const storage = process.env.CHURCHYBOT_GCS_CREDENTIALS
+  ? new Storage({ credentials: JSON.parse(process.env.CHURCHYBOT_GCS_CREDENTIALS) })
+  : new Storage();
 
 const BUCKET = 'churchybot';
 

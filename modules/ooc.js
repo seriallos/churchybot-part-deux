@@ -1,16 +1,12 @@
 import fs from 'fs';
-import path from 'path';
 
 import _ from 'lodash';
 import { SlashCommandBuilder } from 'discord.js';
-
-import {fileURLToPath} from 'node:url';
+import { dataFile } from '../util.js';
 
 let quotes = [];
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-const QUOTES_DB = path.join(__dirname, '..', 'data', 'quotes.json');
+const QUOTES_DB = dataFile('quotes.json');
 
 const load = async () => {
   const contents = await fs.promises.readFile(QUOTES_DB);
