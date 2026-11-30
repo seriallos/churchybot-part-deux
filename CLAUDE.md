@@ -28,8 +28,7 @@ No test framework or linter is configured.
 **Data persistence:** JSON files stored in the data directory (`DATA_DIR` from `util.js`, defaults to `data/`, git-ignored; override with `CHURCHYBOT_DATA_DIR`). Modules get file paths via `dataFile('plusplus.json')` etc. In Railway this is a volume mounted at `/data`.
 
 **External services:**
-- OpenAI SDK (`openai`) for image generation and chat completions
-- Google Cloud Storage for persisting generated images to `gs://churchybot/`
+- OpenAI SDK (`openai`) for image generation and chat completions; generated images are uploaded to Discord as message attachments
 - Google Custom Search for `/imageme`
 
 ## Environment Variables
@@ -37,7 +36,6 @@ No test framework or linter is configured.
 - `CHURCHYBOT_DISCORD_TOKEN` (required)
 - `CHURCHYBOT_OPENAI_API_KEY` (for dalle/chatgpt commands)
 - `CHURCHYBOT_GOOGLE_CSE_ID` / `CHURCHYBOT_GOOGLE_CSE_KEY` (for image search)
-- `CHURCHYBOT_GCS_CREDENTIALS` (service account key JSON; only needed outside Google Cloud)
 - `CHURCHYBOT_DATA_DIR` (persisted state directory, default `data/`)
 - `NODE_ENV=development` enables dev mode (shorter timeouts, test behaviors)
 

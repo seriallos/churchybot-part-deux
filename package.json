@@ -13,7 +13,6 @@
   "license": "ISC",
   "dependencies": {
     "@discordjs/rest": "^1.1.0",
-    "@google-cloud/storage": "^7.2.0",
     "bluebird": "^3.7.2",
     "chrono-node": "^2.2.0",
     "date-fns": "^2.17.0",

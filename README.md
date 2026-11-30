@@ -26,8 +26,6 @@ Required for imageme module
 Required for dalle/chatgpt commands
 
     CHURCHYBOT_OPENAI_API_KEY - OpenAI API key
-    CHURCHYBOT_GCS_CREDENTIALS - Google service account key JSON (only needed off Google Cloud;
-                                 otherwise default credentials are used) for saving generated images
 
 Optional
 
@@ -41,8 +39,7 @@ The repo includes a `Dockerfile` and `railway.json`, so Railway builds and deplo
 
 1. Create a new Railway project from this GitHub repo.
 2. Add a Volume to the service and mount it at `/data` (the Dockerfile sets `CHURCHYBOT_DATA_DIR=/data`).
-3. Set the environment variables above in the service's Variables tab. Paste the service account key
-   JSON as a single line into `CHURCHYBOT_GCS_CREDENTIALS`.
+3. Set the environment variables above in the service's Variables tab.
 4. To migrate existing state, copy the JSON files from your old `data/` directory into the volume
    (e.g. `railway ssh` then paste, or temporarily add a one-off copy step).
 

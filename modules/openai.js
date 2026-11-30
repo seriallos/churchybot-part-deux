@@ -1,10 +1,8 @@
 import _ from 'lodash';
-import path from 'path';
 
 import Discord, { SlashCommandBuilder } from 'discord.js';
 import got from 'got';
 import { nanoid } from 'nanoid';
-import { Storage } from '@google-cloud/storage';
 
 import OpenAI from 'openai';
 
@@ -13,14 +11,6 @@ const OPENAI_API_KEY = process.env.CHURCHYBOT_OPENAI_API_KEY;
 const openai = new OpenAI({
   apiKey: OPENAI_API_KEY,
 });
-
-// On Google Cloud the client picks up default credentials. Elsewhere (e.g. Railway),
-// set CHURCHYBOT_GCS_CREDENTIALS to the service account key JSON.
-const storage = process.env.CHURCHYBOT_GCS_CREDENTIALS
-  ? new Storage({ credentials: JSON.parse(process.env.CHURCHYBOT_GCS_CREDENTIALS) })
-  : new Storage();
-
-const BUCKET = 'churchybot';
 
 const sizes = {
   small: '256x256',
@@ -59,20 +49,16 @@ const replyWithImage = async (responder, { prompt, num = 1, size = 'auto', model
 
     const data = image.data[0].b64_json;
 
-    // save in google storage
-    const bucket = storage.bucket(BUCKET);
-    const filename = path.join('dalle', `${nanoid()}.png`);
-    const file = bucket.file(filename);
-    await file.save(Buffer.from(data, 'base64'));
-    await file.makePublic();
-
-    const imageUrl = `https://storage.googleapis.com/churchybot/${filename}`;
+    // upload the image to Discord as an attachment and reference it from the embed
+    const filename = `${nanoid()}.png`;
+    const attachment = new Discord.AttachmentBuilder(Buffer.from(data, 'base64'), { name: filename });
 
     await responder.editReply({
+      files: [attachment],
       embeds: [
         new Discord.EmbedBuilder()
           .setDescription(prompt)
-          .setImage(imageUrl)
+          .setImage(`attachment://${filename}`)
           .setFooter({
             text: (
               `Response time: ${_.round(duration).toLocaleString()}ms\n` +
