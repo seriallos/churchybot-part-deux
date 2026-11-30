@@ -11,7 +11,7 @@ ChurchyBot is a Discord bot built with discord.js v14. It uses ES modules (`"typ
 - `npm run dev` — run locally with nodemon (auto-reloads on changes, ignores `data/`)
 - `npm start` — run with node directly
 - `./start.sh` — legacy VM start (git pull, npm install, node index.js)
-- Production runs on Railway via the `Dockerfile` and `railway.json`; pushes to master deploy automatically
+- Production runs on Railway via the `Dockerfile`; pushes to master deploy automatically. Railway service settings live in `.railway/railway.ts` (preview with `railway config plan`, apply with `railway config apply --yes`); the data volume must stay declared there or an apply will detach it
 
 No test framework or linter is configured.
 

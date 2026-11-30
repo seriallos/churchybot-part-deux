@@ -35,7 +35,10 @@ Optional
 Deploying to Railway
 --------------------
 
-The repo includes a `Dockerfile` and `railway.json`, so Railway builds and deploys on every push to master.
+The repo includes a `Dockerfile`, and Railway builds and deploys on every push to master. Service settings
+(builder, restart policy, replicas, the `/data` volume) live in `.railway/railway.ts`; after editing it, run
+`railway config plan` to preview and `railway config apply --yes` to apply. Variables are managed in the
+Railway dashboard, not in that file.
 
 1. Create a new Railway project from this GitHub repo.
 2. Add a Volume to the service and mount it at `/data` (the Dockerfile sets `CHURCHYBOT_DATA_DIR=/data`).
