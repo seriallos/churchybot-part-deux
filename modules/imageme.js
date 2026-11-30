@@ -1,7 +1,6 @@
 import Discord, { Events, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import _ from 'lodash';
 import got from 'got';
-import Promise from 'bluebird';
 
 import { getChurchybotCommand } from '../util.js';
 
@@ -68,7 +67,8 @@ const replyWithImage = async (responder, { text, num = 1, animate = false, spoil
   const channelName = _.toLower(responder.channel?.name);
   let canCollapse = channelName !== COLLAPSE_SHIFT_CHANNEL;
 
-  await Promise.each(_.sampleSize(results, num), async (imageUrl, i) => {
+  // send the images one at a time, in order
+  for (const [i, imageUrl] of _.sampleSize(results, num).entries()) {
     let sentMessage;
     let fn = (...args) => responder.reply(...args);
     if (i === 0 && deferred) {
@@ -92,7 +92,7 @@ const replyWithImage = async (responder, { text, num = 1, animate = false, spoil
     if (canCollapse) {
       lastChannelImageMessage[channelName] = sentMessage;
     }
-  });
+  }
 };
 
 const collapse = async (responder) => {

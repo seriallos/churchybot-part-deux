@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 
 import _ from 'lodash';
-import printf from 'printf';
 
 const IGNORE_USERS = new Set([
   'churchybot',
@@ -130,13 +129,13 @@ async function main(source) {
     const maxDay = _.maxBy(stats, 'count');
     const date = _.replace(maxDay.date, '.json', '');
     const maxCount = maxDay.count.toLocaleString();
-    log(`${year}    Msgs: ${printf('%8s', total.toLocaleString())}    Msgs per day: ${avg}`);
+    log(`${year}    Msgs: ${total.toLocaleString().padStart(8)}    Msgs per day: ${avg}`);
   });
 
   log();
   log('Total Messages (Top 10)');
   log('-----------------------');
-  _.each(_.take(speakers, 10), ({ speaker, count }) => log(printf('  %8s  %-20s', count.toLocaleString(), speaker)));
+  _.each(_.take(speakers, 10), ({ speaker, count }) => log(`  ${count.toLocaleString().padStart(8)}  ${speaker.padEnd(20)}`));
 }
 
 const source = process.argv[2];

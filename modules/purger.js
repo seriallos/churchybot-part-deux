@@ -5,7 +5,7 @@ Auto-purges messages from configured channels after a certain amount of time
 */
 import _ from 'lodash';
 import { Events } from 'discord.js';
-import Promise from 'bluebird';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { DEVMODE } from '../util.js';
 
@@ -59,15 +59,15 @@ const purge = async (client, channelName, ttl, topic) => {
       if (messages.size === 0) {
         hasMore = false;
       } else {
-        await Promise.mapSeries([...messages.values()], async (message) => {
+        for (const message of messages.values()) {
           options.before = message.id;
           const age = (new Date().getTime() - message.createdAt.getTime()) / 1000;
           if (age > ttl) {
             await message.delete();
-            await Promise.delay(1000);
+            await delay(1000);
             deletions += 1;
           }
-        });
+        }
       }
     } while (hasMore);
 

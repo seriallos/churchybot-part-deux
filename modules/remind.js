@@ -1,7 +1,6 @@
 import fs from 'fs';
 
 import { Events, SlashCommandBuilder } from 'discord.js';
-import Promise from 'bluebird';
 
 import _ from 'lodash';
 import { add, formatRelative } from 'date-fns';
@@ -192,7 +191,7 @@ export default async (client) => {
       console.log(`remind: ${pastDue.length} reminders are ready for reporting`);
       const guild = client.guilds.cache.first();
 
-      await Promise.map(pastDue, async reminder => {
+      await Promise.all(pastDue.map(async reminder => {
         // find channel
         const channel = guild.channels.cache.find(c => c.id === reminder.channelId);
         const relativeDate = timeDifference(new Date(), new Date(reminder.created));
@@ -207,7 +206,7 @@ export default async (client) => {
         } else {
           console.error(`Unable to find channel ${reminder.channelId}`);
         }
-      });
+      }));
     }
 
     setTimeout(checkReminders, CHECK_INTERVAL);
