@@ -1,6 +1,6 @@
 import _ from 'lodash';
 
-import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, SlashCommandBuilder } from 'discord.js';
+import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, SlashCommandBuilder } from 'discord.js';
 
 import { getChurchybotCommand } from '../util.js';
 
@@ -35,7 +35,7 @@ export const commands = [{
     if (silenceActive) {
       interaction.reply({
         content: 'A silence is already active, no more can be issued until the current one is resolved',
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -52,7 +52,7 @@ export const commands = [{
     if (target.id === interaction.user.id) {
       interaction.reply({
         content: 'You cannot silence yourself',
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -61,7 +61,7 @@ export const commands = [{
     if (target.user.bot || target.user.system) {
       interaction.reply({
         content: 'You cannot silence a bot',
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -85,7 +85,7 @@ export const commands = [{
     interaction.reply({
       embeds: [embed],
       components: [row],
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
 
     // set up the collector that will act if the user confirms

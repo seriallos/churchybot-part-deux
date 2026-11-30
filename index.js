@@ -3,10 +3,7 @@ import path from 'path';
 
 import _ from 'lodash';
 
-import Discord, { GatewayIntentBits, Routes } from 'discord.js';
-import { REST } from '@discordjs/rest';
-
-import { ChannelType } from 'discord-api-types/v10';
+import Discord, { ChannelType, Events, GatewayIntentBits, REST, Routes } from 'discord.js';
 
 import {fileURLToPath} from 'node:url';
 
@@ -49,6 +46,9 @@ async function main() {
       GatewayIntentBits.MessageContent,
     ],
   });
+
+  // every module attaches its own listeners, which exceeds the default limit of 10
+  client.setMaxListeners(50);
 
   // load modules
 
@@ -154,7 +154,7 @@ async function main() {
 
   // set up discord events
 
-  client.on('ready', async () => {
+  client.on(Events.ClientReady, async () => {
     console.log('Discord client ready');
     const guild = client.guilds.cache.first();
     devChannel = guild.channels.cache.find(c => c.name === LOG_CHANNEL);

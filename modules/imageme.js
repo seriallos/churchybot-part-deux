@@ -1,4 +1,4 @@
-import Discord, { SlashCommandBuilder } from 'discord.js';
+import Discord, { Events, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import _ from 'lodash';
 import got from 'got';
 import Promise from 'bluebird';
@@ -207,13 +207,13 @@ export const commands = [{
   execute: async (interaction) => {
     console.log('Received collapse interaction');
     await collapse(interaction);
-    await interaction.reply({ content: 'Image collapsed',  ephemeral: true });
+    await interaction.reply({ content: 'Image collapsed',  flags: MessageFlags.Ephemeral });
   },
 }];
 
 
 export default (client) => {
-  client.on('ready', () => {
+  client.on(Events.ClientReady, () => {
     const guild = client.guilds.cache.first();
     collapseChannel = guild.channels.cache.find(c => c.name === COLLAPSE_SHIFT_CHANNEL);
   });

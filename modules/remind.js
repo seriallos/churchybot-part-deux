@@ -1,6 +1,6 @@
 import fs from 'fs';
 
-import { SlashCommandBuilder } from 'discord.js';
+import { Events, SlashCommandBuilder } from 'discord.js';
 import Promise from 'bluebird';
 
 import _ from 'lodash';
@@ -213,7 +213,7 @@ export default async (client) => {
     setTimeout(checkReminders, CHECK_INTERVAL);
   };
 
-  client.on('ready', () => {
+  client.on(Events.ClientReady, () => {
     checkReminders();
   });
 

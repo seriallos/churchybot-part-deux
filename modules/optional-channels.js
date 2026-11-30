@@ -1,6 +1,7 @@
 import fs from 'fs';
 
 import _ from 'lodash';
+import { Events } from 'discord.js';
 import { dataFile } from '../util.js';
 
 const OPTIONAL_CATEGORY = 'Optional Channels';
@@ -116,7 +117,7 @@ export default async client => {
     }
   };
 
-  client.on('ready', () => {
+  client.on(Events.ClientReady, () => {
     const guild = client.guilds.cache.first();
 
     ensureGuild(guild);

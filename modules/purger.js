@@ -4,6 +4,7 @@ Auto-purges messages from configured channels after a certain amount of time
 
 */
 import _ from 'lodash';
+import { Events } from 'discord.js';
 import Promise from 'bluebird';
 
 import { DEVMODE } from '../util.js';
@@ -82,7 +83,7 @@ const purge = async (client, channelName, ttl, topic) => {
 };
 
 export default client => {
-  client.on('ready', () => {
+  client.on(Events.ClientReady, () => {
     // start purger task
     _.each(CHANNELS, channel => {
       console.log(`purger: started ${channel.name} purger, ttl ${channel.ttl}`);
