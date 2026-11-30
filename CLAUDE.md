@@ -29,13 +29,13 @@ No test framework or linter is configured.
 
 **External services:**
 - OpenAI SDK (`openai`) for `/dalle` (Images API) and `/chatgpt` (Responses API, also available as `/slop`, with a `generate_image` function tool so the model can answer with an image); generated images are uploaded to Discord as message attachments
-- Google Custom Search for `/imageme`
+- Brave Search API image search (`image-search.js`) for `/imageme` and friends, and for the `search_images` function tool that lets `/chatgpt` find existing images
 
 ## Environment Variables
 
 - `CHURCHYBOT_DISCORD_TOKEN` (required)
 - `CHURCHYBOT_OPENAI_API_KEY` (for dalle/chatgpt commands)
-- `CHURCHYBOT_GOOGLE_CSE_ID` / `CHURCHYBOT_GOOGLE_CSE_KEY` (for image search)
+- `CHURCHYBOT_BRAVE_API_KEY` (for image search)
 - `CHURCHYBOT_DATA_DIR` (persisted state directory, default `data/`)
 - `NODE_ENV=development` enables dev mode (shorter timeouts, test behaviors)
 

@@ -1,16 +1,12 @@
 import Discord, { Events, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import _ from 'lodash';
-import got from 'got';
-
 import { getChurchybotCommand } from '../util.js';
+import { IMAGE_SEARCH_ENABLED, searchImages } from '../image-search.js';
 
 const SPOILER_CHANNELS = [
 ];
 
 const COLLAPSE_SHIFT_CHANNEL = 'image-me-roulette';
-
-const CSE_ID = process.env.CHURCHYBOT_GOOGLE_CSE_ID;
-const CSE_KEY = process.env.CHURCHYBOT_GOOGLE_CSE_KEY;
 
 const lastChannelImageMessage  = {};
 
@@ -21,34 +17,6 @@ const makeEmbed = (searchText, imageUrl) => {
     .setTitle(searchText)
     .setURL(imageUrl)
     .setImage(imageUrl);
-};
-
-const search = async (text, animated) => {
-  const start = 1 + (10 * _.random(0, 9));
-  const query = {
-    q: text,
-    searchType: 'image',
-    safe: 'high',
-    fields: 'items(link)',
-    cx: CSE_ID,
-    key: CSE_KEY,
-    start,
-  };
-  if (animated) {
-    query.fileType = 'gif';
-    query.hq = 'animated';
-    query.tbs = 'itp:animated';
-  }
-
-  const url = 'https://www.googleapis.com/customsearch/v1';
-
-  const response = await got(url, {
-    searchParams: query,
-  });
-
-  const results = JSON.parse(response.body);
-
-  return _.map(results.items, 'link');
 };
 
 const replyWithImage = async (responder, { text, num = 1, animate = false, spoiler = false }) => {
@@ -63,12 +31,28 @@ const replyWithImage = async (responder, { text, num = 1, animate = false, spoil
     responder.channel.sendTyping();
   }
 
-  const results = await search(text, animate);
+  // editReply for deferred slash commands, a normal reply for messages
+  const respond = (...args) => (deferred ? responder.editReply(...args) : responder.reply(...args));
+
+  let results;
+  try {
+    results = await searchImages(text, { num, animated: animate });
+  } catch (error) {
+    console.error('imageme:', error.message);
+    await respond(`**Error:** ${error.message}`);
+    return;
+  }
+
+  if (results.length === 0) {
+    await respond(`No ${animate ? 'animated ' : ''}images found for "${text}"`);
+    return;
+  }
+
   const channelName = _.toLower(responder.channel?.name);
   let canCollapse = channelName !== COLLAPSE_SHIFT_CHANNEL;
 
   // send the images one at a time, in order
-  for (const [i, imageUrl] of _.sampleSize(results, num).entries()) {
+  for (const [i, imageUrl] of results.entries()) {
     let sentMessage;
     let fn = (...args) => responder.reply(...args);
     if (i === 0 && deferred) {
@@ -123,10 +107,10 @@ const collapse = async (responder) => {
 export const commands = [{
   command: new SlashCommandBuilder()
     .setName('imageme')
-    .setDescription('Random google image search')
+    .setDescription('Random image search')
     .addStringOption(option =>
       option.setName('text')
-        .setDescription('The google image search text')
+        .setDescription('The image search text')
         .setRequired(true)
     )
     .addBooleanOption(option =>
@@ -138,7 +122,7 @@ export const commands = [{
     console.log('Received imageme interaction');
     const text = interaction.options.getString('text');
     const spoiler = interaction.options.getBoolean('spoiler');
-    replyWithImage(interaction, {
+    await replyWithImage(interaction, {
       text,
       spoiler,
     });
@@ -146,10 +130,10 @@ export const commands = [{
 }, {
   command: new SlashCommandBuilder()
     .setName('animateme')
-    .setDescription('Random google image search (animated)')
+    .setDescription('Random image search (animated)')
     .addStringOption(option =>
       option.setName('text')
-        .setDescription('The google image search text')
+        .setDescription('The image search text')
         .setRequired(true)
     )
     .addBooleanOption(option =>
@@ -161,7 +145,7 @@ export const commands = [{
     console.log('Received animateme interaction');
     const text = interaction.options.getString('text');
     const spoiler = interaction.options.getBoolean('spoiler');
-    replyWithImage(interaction, {
+    await replyWithImage(interaction, {
       text,
       spoiler,
       animate: true,
@@ -173,7 +157,7 @@ export const commands = [{
     .setDescription('Many pugs'),
   execute: async (interaction) => {
     console.log('Received pug bomb interaction');
-    replyWithImage(interaction, {
+    await replyWithImage(interaction, {
       text: 'cute pug',
       num: 5,
     });
@@ -184,7 +168,7 @@ export const commands = [{
     .setDescription('Many cats'),
   execute: async (interaction) => {
     console.log('Received kitty bomb interaction');
-    replyWithImage(interaction, {
+    await replyWithImage(interaction, {
       text: 'cute kitty',
       num: 5,
     });
@@ -195,7 +179,7 @@ export const commands = [{
     .setDescription('Many pika'),
   execute: async (interaction) => {
     console.log('Received pike bomb interaction');
-    replyWithImage(interaction, {
+    await replyWithImage(interaction, {
       text: 'pika',
       num: 5,
     });
@@ -218,8 +202,8 @@ export default (client) => {
     collapseChannel = guild.channels.cache.find(c => c.name === COLLAPSE_SHIFT_CHANNEL);
   });
 
-  if (!CSE_ID || !CSE_KEY) {
-    console.warn('Missing env vars for image me: CHURCHYBOT_GOOGLE_CSE_ID or CHURCHYBOT_GOOGLE_CSE_KEY');
+  if (!IMAGE_SEARCH_ENABLED) {
+    console.warn('Missing env var for image me: CHURCHYBOT_BRAVE_API_KEY');
     console.warn('"image me" and "animate me" are disabled!');
   } else {
     client.on('messageCreate', async message => {
@@ -258,7 +242,7 @@ export default (client) => {
           console.log(
             `imageme: ${channelName}: Searching for "${searchText}", animated: ${animated}, numImages: ${numImages}`,
           );
-          replyWithImage(message, {
+          await replyWithImage(message, {
             text: searchText,
             num: numImages,
             animate: animated,

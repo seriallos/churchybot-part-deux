@@ -20,8 +20,7 @@ Required for operation:
 
 Required for imageme module
 
-    CHURCHYBOT_GOOGLE_CSE_ID - Google Custom Search ID
-    CHURCHYBOT_GOOGLE_CSE_KEY - Google Custom Search Key
+    CHURCHYBOT_BRAVE_API_KEY - Brave Search API key (image search)
 
 Required for dalle/chatgpt commands
 

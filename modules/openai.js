@@ -5,6 +5,8 @@ import { nanoid } from 'nanoid';
 
 import OpenAI from 'openai';
 
+import { IMAGE_SEARCH_ENABLED, searchImages } from '../image-search.js';
+
 const OPENAI_API_KEY = process.env.CHURCHYBOT_OPENAI_API_KEY;
 
 const openai = new OpenAI({
@@ -23,9 +25,9 @@ const IMAGE_TOOL = {
   type: 'function',
   name: 'generate_image',
   description: (
-    'Generate an image and attach it to the reply. Use this only when the user asks for a picture, ' +
-    'drawing, illustration, photo, logo, meme or other visual. Do not use it for questions that can ' +
-    'be answered with text.'
+    'Create a brand new AI-generated image and attach it to the reply. Use this when the user asks you to ' +
+    'draw, generate, create, design or imagine a picture, illustration, logo, meme or other visual. ' +
+    'Do not use it for questions that can be answered with text.'
   ),
   parameters: {
     type: 'object',
@@ -41,10 +43,49 @@ const IMAGE_TOOL = {
   strict: true,
 };
 
+// Lets the chat model answer with existing images found on the web
+const MAX_SEARCH_IMAGES = 4;
+const SEARCH_TOOL = {
+  type: 'function',
+  name: 'search_images',
+  description: (
+    'Search the web for existing images and attach them to the reply. Use this when the user asks you to ' +
+    'find, search for, look up or show pictures or photos of something that already exists (real people, ' +
+    'places, animals, products, memes). Do not use it when the user wants a new image drawn or generated.'
+  ),
+  parameters: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description: 'Short image search query',
+      },
+      count: {
+        type: 'integer',
+        description: `How many images to show, 1 to ${MAX_SEARCH_IMAGES}. Use 1 unless the user asks for several.`,
+      },
+      animated: {
+        type: 'boolean',
+        description: 'True only when the user asks for a GIF or animated image',
+      },
+    },
+    required: ['query', 'count', 'animated'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+// only offer image search to the model when it can actually work
+const TOOLS = IMAGE_SEARCH_ENABLED ? [IMAGE_TOOL, SEARCH_TOOL] : [IMAGE_TOOL];
+
 const SYSTEM_PROMPT = (
   'You are a helpful Discord bot. Your responses should be limited to 500 characters. ' +
-  'Use markdown when appropriate. If the user asks for an image, call the generate_image tool ' +
-  'rather than describing the image in text.'
+  'Use markdown when appropriate. If the user asks you to draw or create an image, call the generate_image ' +
+  'tool rather than describing the image in text.' +
+  (IMAGE_SEARCH_ENABLED ? (
+    ' If the user asks you to find or show existing images, call the search_images tool rather than ' +
+    'generating one or listing links.'
+  ) : '')
 );
 
 // Discord embed limits
@@ -107,17 +148,15 @@ const replyWithCompletion = async (responder, { prompt, model = DEFAULT_CHAT_MOD
       model,
       instructions: SYSTEM_PROMPT,
       input: prompt,
-      tools: [IMAGE_TOOL],
+      tools: TOOLS,
     });
 
     const text = _.trim(response.output_text);
     const embed = new Discord.EmbedBuilder().setTitle(_.truncate(prompt, { length: MAX_TITLE }));
+    const embeds = [embed];
     const files = [];
     const models = [model];
-
-    if (text) {
-      embed.setDescription(_.truncate(text, { length: MAX_DESCRIPTION }));
-    }
+    const notes = [];
 
     // the model asked for an image: generate it and attach it to the reply
     const imageCall = _.find(response.output, { type: 'function_call', name: IMAGE_TOOL.name });
@@ -128,13 +167,44 @@ const replyWithCompletion = async (responder, { prompt, model = DEFAULT_CHAT_MOD
       files.push(attachment);
       embed.setImage(`attachment://${attachment.name}`);
       models.push(DEFAULT_IMAGE_MODEL);
-    } else if (!text) {
+    }
+
+    // the model asked for existing images: search for them and show them in the reply
+    const searchCall = _.find(response.output, { type: 'function_call', name: SEARCH_TOOL.name });
+    if (searchCall) {
+      const { query, count, animated } = JSON.parse(searchCall.arguments);
+      const num = _.clamp(count || 1, 1, MAX_SEARCH_IMAGES);
+      log('image search requested, query =', query, 'count =', num, 'animated =', Boolean(animated));
+      try {
+        const urls = await searchImages(query || prompt, { num, animated: Boolean(animated) });
+        if (urls.length === 0) {
+          notes.push(`*No images found for "${query}"*`);
+        }
+        _.each(urls, imageUrl => {
+          // the first image goes in the main embed (unless a generated image is already there)
+          if (!imageCall && imageUrl === urls[0]) {
+            embed.setImage(imageUrl);
+          } else {
+            embeds.push(new Discord.EmbedBuilder().setImage(imageUrl));
+          }
+        });
+        models.push('Brave image search');
+      } catch (error) {
+        console.error('openai:', error.message);
+        notes.push(`*${error.message}*`);
+      }
+    }
+
+    const description = _.join(_.compact([text, ...notes]), '\n\n');
+    if (description) {
+      embed.setDescription(_.truncate(description, { length: MAX_DESCRIPTION }));
+    } else if (!imageCall && !searchCall) {
       embed.setDescription('*No response*');
     }
 
     embed.setFooter(footer(start, ...models));
 
-    await responder.editReply({ files, embeds: [embed] });
+    await responder.editReply({ files, embeds });
   } catch (error) {
     console.error('something bad happened', error);
     await responder.editReply(errorMessage(error));
@@ -169,7 +239,7 @@ export const commands =[{
   // /slop is an alias for /chatgpt
   command: new SlashCommandBuilder()
     .setName(name)
-    .setDescription('Ask ChatGPT something; it replies with text, or an image if you ask for one')
+    .setDescription('Ask ChatGPT something; it replies with text, or draws or finds images if you ask')
     .addStringOption(option =>
       option.setName('prompt')
         .setDescription('Prompt text')
