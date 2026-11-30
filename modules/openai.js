@@ -1,7 +1,6 @@
 import _ from 'lodash';
 
 import Discord, { SlashCommandBuilder } from 'discord.js';
-import got from 'got';
 import { nanoid } from 'nanoid';
 
 import OpenAI from 'openai';
@@ -12,39 +11,25 @@ const openai = new OpenAI({
   apiKey: OPENAI_API_KEY,
 });
 
-const sizes = {
-  small: '256x256',
-  medium: '512x512',
-  large: '1024x1024',
-  auto: '1024x1024',
-};
+const DEFAULT_IMAGE_MODEL = 'gpt-image-2.6-flare';
+const DEFAULT_CHAT_MODEL = 'gpt-6-luna';
 
 const log = (...args) => {
   console.log('openai:', ...args);
 };
 
-const replyWithImage = async (responder, { prompt, num = 1, size = 'auto', model = 'gpt-image-1' }) => {
+const replyWithImage = async (responder, { prompt, model = DEFAULT_IMAGE_MODEL }) => {
   await responder.deferReply();
 
   try {
     const start = Date.now();
-    let image;
-    if (model.startsWith('dall-e')) {
-      image = await openai.images.generate({
-        prompt,
-        n: num,
-        size: sizes[size],
-        response_format: 'b64_json',
-        model,
-      });
-    } else {
-      image = await openai.images.generate({
-        prompt,
-        n: num,
-        size: 'auto',
-        model,
-      });
-    }
+    // GPT image models always return base64-encoded image data
+    const image = await openai.images.generate({
+      prompt,
+      n: 1,
+      size: 'auto',
+      model,
+    });
     const duration = Date.now() - start;
 
     const data = image.data[0].b64_json;
@@ -73,7 +58,7 @@ const replyWithImage = async (responder, { prompt, num = 1, size = 'auto', model
   }
 };
 
-const replyWithCompletion = async (responder, { prompt, model = 'gpt-4o' }) => {
+const replyWithCompletion = async (responder, { prompt, model = DEFAULT_CHAT_MODEL }) => {
   await responder.deferReply();
 
   try {
@@ -120,7 +105,7 @@ export const commands =[{
     )
     .addStringOption(option =>
       option.setName('model')
-        .setDescription('DALL-E Model (e.g. gpt-image-1, dall-e-3)')
+        .setDescription(`Image model (default ${DEFAULT_IMAGE_MODEL}, e.g. gpt-image-2.6-sunburst)`)
         .setRequired(false)
     ),
   execute: async (interaction) => {
@@ -144,7 +129,7 @@ export const commands =[{
     )
     .addStringOption(option =>
       option.setName('model')
-        .setDescription('GPT Model (e.g. gpt-4o, gpt-4, gpt-3.5-turbo)')
+        .setDescription(`GPT model (default ${DEFAULT_CHAT_MODEL}, e.g. gpt-6.2-sol, gpt-6.2-astra)`)
         .setRequired(false),
     ),
   execute: async (interaction) => {
