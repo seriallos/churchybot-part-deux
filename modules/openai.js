@@ -11,8 +11,8 @@ const openai = new OpenAI({
   apiKey: OPENAI_API_KEY,
 });
 
-const DEFAULT_IMAGE_MODEL = 'gpt-image-2.6-flare';
-const DEFAULT_CHAT_MODEL = 'gpt-6-luna';
+const DEFAULT_IMAGE_MODEL = 'gpt-image-2.6-sunburst';
+const DEFAULT_CHAT_MODEL = 'gpt-6.2-astra';
 
 const log = (...args) => {
   console.log('openai:', ...args);
@@ -152,7 +152,7 @@ export const commands =[{
     )
     .addStringOption(option =>
       option.setName('model')
-        .setDescription(`Image model (default ${DEFAULT_IMAGE_MODEL}, e.g. gpt-image-2.6-sunburst)`)
+        .setDescription(`Image model (default ${DEFAULT_IMAGE_MODEL}, e.g. gpt-image-2.6-flare for faster results)`)
         .setRequired(false)
     ),
   execute: async (interaction) => {
@@ -165,9 +165,10 @@ export const commands =[{
       model: model || undefined,
     });
   },
-}, {
+}, ..._.map(['chatgpt', 'slop'], name => ({
+  // /slop is an alias for /chatgpt
   command: new SlashCommandBuilder()
-    .setName('chatgpt')
+    .setName(name)
     .setDescription('Ask ChatGPT something; it replies with text, or an image if you ask for one')
     .addStringOption(option =>
       option.setName('prompt')
@@ -176,11 +177,11 @@ export const commands =[{
     )
     .addStringOption(option =>
       option.setName('model')
-        .setDescription(`GPT model (default ${DEFAULT_CHAT_MODEL}, e.g. gpt-6.2-sol, gpt-6.2-astra)`)
+        .setDescription(`GPT model (default ${DEFAULT_CHAT_MODEL}, e.g. gpt-6.2-sol, gpt-6-luna for cheaper/faster)`)
         .setRequired(false),
     ),
   execute: async (interaction) => {
-    log('Received ChatGPT interaction');
+    log(`Received ${name} interaction`);
     const prompt = interaction.options.getString('prompt');
     const model = interaction.options.getString('model');
     log('prompt =', prompt);
@@ -189,7 +190,7 @@ export const commands =[{
       model: model || undefined,
     });
   },
-}];
+}))];
 
 export default async (client) => {
   if (!OPENAI_API_KEY) {
