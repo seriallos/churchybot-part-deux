@@ -28,7 +28,7 @@ No test framework or linter is configured.
 **Data persistence:** JSON files stored in the data directory (`DATA_DIR` from `util.js`, defaults to `data/`, git-ignored; override with `CHURCHYBOT_DATA_DIR`). Modules get file paths via `dataFile('plusplus.json')` etc. In Railway this is a volume mounted at `/data`.
 
 **External services:**
-- OpenAI SDK (`openai`) for image generation and chat completions; generated images are uploaded to Discord as message attachments
+- OpenAI SDK (`openai`) for `/dalle` (Images API) and `/chatgpt` (Responses API, with a `generate_image` function tool so the model can answer with an image); generated images are uploaded to Discord as message attachments
 - Google Custom Search for `/imageme`
 
 ## Environment Variables
